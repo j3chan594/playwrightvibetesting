@@ -14,7 +14,7 @@ export class CheckoutPage {
   get city(): Locator { return this.page.getByPlaceholder('New York', { exact: true }); }
   get zip(): Locator { return this.page.getByPlaceholder('10001', { exact: true }); }
   get email(): Locator { return this.page.getByPlaceholder('john@example.com', { exact: true }); }
-  get phone(): Locator { return this.page.getByPlaceholder('555-0100', { exact: true }); }
+  get phone(): Locator { return this.page.locator('#co-phone'); }
   get cardNumber(): Locator { return this.page.getByPlaceholder('1234 5678 9012 3456', { exact: true }); }
   get expiry(): Locator { return this.page.getByPlaceholder('MM/YY', { exact: true }); }
   get cvv(): Locator { return this.page.getByPlaceholder('123', { exact: true }); }
