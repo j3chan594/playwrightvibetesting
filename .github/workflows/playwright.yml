@@ -1,0 +1,80 @@
+name: Playwright tests
+
+# Run on every push and every pull request.
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      # 1. Check out the repository.
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      # 2. Install the current Node.js LTS release and cache npm downloads.
+      - name: Set up Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: npm
+
+      # 3. Install dependencies from package-lock.json, then the Playwright
+      #    browsers and the OS libraries they need.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers and system dependencies
+        run: npx playwright install --with-deps
+
+      # cart.spec.ts sets headless: false, so the tests need a virtual display.
+      - name: Install virtual display (Xvfb)
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      # 4. Serve the TechShop fixed app on port 3000 in the background.
+      #    The config's baseURL is http://localhost:3000.
+      - name: Serve the fixed app on port 3000
+        run: |
+          nohup npx --yes serve techshop/fixed-app -l 3000 > app-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000 > /dev/null; then
+              echo "Fixed app is up on port 3000"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Fixed app did not start. Server log:"
+          cat app-server.log
+          exit 1
+
+      # 5. Run the suite. It runs headless by default in CI. The Xvfb wrapper
+      #    covers the one spec that asks for a visible window.
+      #    Credentials come from repository secrets, never from the repo.
+      - name: Run Playwright tests
+        env:
+          TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
+          TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
+        run: xvfb-run --auto-servernum npx playwright test
+
+      # 6. Upload the HTML report and the traces. "if: always()" makes these
+      #    run even when the tests fail, which is when they are needed.
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-html-report
+          path: playwright-report/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results/**/trace.zip
+          retention-days: 14
+          if-no-files-found: warn
