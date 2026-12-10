@@ -1,6 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { LoginPage } from '../pages/LoginPage';
-import { CatalogPage } from '../pages/CatalogPage';
 
 // Read a required credential from the environment. Fail with a clear message
 // that names the variable, never with its value.
@@ -17,18 +16,15 @@ export function requireEnv(name: 'TEST_EMAIL' | 'TEST_PASSWORD'): string {
 type Fixtures = {
   // A page that is already signed in. Tests ask for it by name.
   authedPage: Page;
-  // The catalog, opened as a guest. Cart and checkout tests use it, so they need
-  // no login. Each test gets a fresh page, so the cart starts empty.
+  // The catalog, signed in with the demo account. Cart and checkout tests use it.
+  // The fixed app has no "Browse as Guest" button, so this signs in instead.
+  // Each test gets a fresh page, so the cart starts empty.
   guestPage: Page;
 };
 
 export const test = base.extend<Fixtures>({
-  guestPage: async ({ page }, use) => {
-    const catalog = new CatalogPage(page);
-    await catalog.openAsGuest();
-    await expect(page.getByRole('heading', { name: 'Our Products', exact: true })).toBeVisible();
-
-    await use(page);
+  guestPage: async ({ authedPage }, use) => {
+    await use(authedPage);
   },
 
   authedPage: async ({ page }, use) => {
